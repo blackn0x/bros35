@@ -6,9 +6,10 @@
   "inputs": [
     {
       "id": "base",
-      "label": "Super Mario Bros. 35 v1.0.2 (with its 1.0.2 update), extracted exefs + romfs",
+      "label": "Super Mario Bros. 35 v1.0.2 (with its 1.0.2 update): its .nup package, or the extracted exefs + romfs",
       "role": "game",
-      "formats": [{ "type": "folder" }]
+      "formats": [{ "type": "file", "extensions": ["nup"] }, { "type": "folder" }],
+      "check": { "nup_build_id": "ef1e5ea4171b94b0" }
     }
   ],
   "prepare": {

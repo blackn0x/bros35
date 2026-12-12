@@ -32,10 +32,13 @@ class ManifestTests(unittest.TestCase):
         import jsonschema
         jsonschema.Draft7Validator(json.loads(SCHEMA.read_text())).validate(load_manifest())
 
-    def test_only_an_extracted_folder_no_keys(self):
+    def test_only_the_game_files_no_keys(self):
+        # The extracted folders, or a .nup package (the same files packed, nothing encrypted: runtime/nup.c)
         m = load_manifest()
         self.assertEqual(len(m["inputs"]), 1)
-        self.assertEqual(m["inputs"][0]["formats"], [{"type": "folder"}])
+        self.assertEqual(m["inputs"][0]["formats"], [{"type": "file", "extensions": ["nup"]}, {"type": "folder"}])
+        build_id = re.search(r"BUILD_ID\[8\] = \{([^}]*)\}", (ROOT / "runtime/ui/launcher.mm").read_text(encoding="utf-8"))
+        self.assertEqual(m["inputs"][0]["check"]["nup_build_id"], "".join(re.findall(r"0x([0-9a-f]{2})", build_id[1])))
         self.assertFalse(any(i.get("role") == "key" for i in m["inputs"]))
         text = json.dumps(m).lower()
         for word in ("prod.keys", "title.keys", "prod-keys", "--keys"):

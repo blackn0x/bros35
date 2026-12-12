@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -56,12 +57,14 @@ int prime_cli_parse(int argc, char **argv, PrimeLaunchOptions *o) {
     if (o->help) return 0;
     if ((o->prepare && (!o->game[0] || o->play || o->preload || o->root[0])) ||
         (!o->prepare && o->game[0])) {
-        fprintf(stderr, "Use --prepare --game=<folder>.\n");
+        fprintf(stderr, "Use --prepare --game=<folder or .nup>.\n");
         return 2;
     }
     struct stat st;
-    if (o->game[0] && (stat(o->game, &st) || !S_ISDIR(st.st_mode))) {
-        fprintf(stderr, "The selected game folder is unavailable.\n");
+    size_t n = strlen(o->game);  // (the folder with the extracted exefs and romfs, or a .nup package: runtime/nup.h)
+    bool nup = n > 4 && !strcasecmp(o->game + n - 4, ".nup");
+    if (n && (stat(o->game, &st) || !(S_ISDIR(st.st_mode) || (nup && S_ISREG(st.st_mode))))) {
+        fprintf(stderr, "The selected game folder or .nup package is unavailable.\n");
         return 2;
     }
     return 0;
@@ -69,10 +72,10 @@ int prime_cli_parse(int argc, char **argv, PrimeLaunchOptions *o) {
 
 void prime_cli_help(void) {
     puts("bros35\n"
-         "  --prepare --game=<folder>\n"
-         "      Set up Metroid Prime Remastered v1.0.0 from its extracted exefs and romfs folders without a\n"
-         "      window; exit 0 when ready. Prints progress <0..1> <message>. Details: bros35-setup.log in\n"
-         "      the data folder.\n"
+         "  --prepare --game=<folder or .nup>\n"
+         "      Set up Super Mario Bros. 35 v1.0.2 from its extracted exefs and romfs folders, or its .nup\n"
+         "      package, without a window; exit 0 when ready. Prints progress <0..1> <message>. Details:\n"
+         "      bros35-setup.log in the data folder.\n"
          "  --play               Start the prepared game directly.\n"
          "  --preload-shaders    Preload shaders, then play.\n"
          "  --data-root=<path>    Use this data folder for setup, settings and saves.\n"

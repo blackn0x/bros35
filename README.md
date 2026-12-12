@@ -266,7 +266,7 @@ The Windows release includes these components; their source code for the exact v
 | SDL 3 | 3.4.18 | zlib | https://github.com/libsdl-org/SDL/releases/tag/release-3.4.18 |
 | shaderc (GLSL to SPIR-V) | 2026.4 | Apache 2.0 | https://github.com/google/shaderc |
 | OpenSSL (online play; linked in) | 3.6.5 | Apache 2.0 | https://github.com/openssl/openssl/releases/tag/openssl-3.6.5 |
-| zstd (.nup packages; linked in) | 1.5.7 | BSD | https://github.com/facebook/zstd/releases/tag/v1.5.7 |
+| zstd (its decompressor, built in: .nup packages) | 1.5.7 | BSD 3-clause | https://github.com/facebook/zstd/releases/tag/v1.5.7 |
 | libiconv (used by SDL 3) | 1.19 | LGPL 2.1+ | https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.19.tar.gz |
 | GCC runtime: libgcc, libstdc++ | 16.2.0 | GPL 3.0 with the GCC Runtime Library Exception | https://gcc.gnu.org/ |
 | winpthreads (mingw-w64) | 14.0.0 | MIT / BSD | https://www.mingw-w64.org/ |
@@ -283,14 +283,14 @@ The Windows release includes these components; their source code for the exact v
 | AMD FSR SDK runtime: `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll` (AMD's signed binaries; FSR 3 / 4) | 2.4.0 | AMD's license (binary redistribution; `AMD-FSR-LICENSE.md`) | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/releases/tag/v2.4.0 (`tools/fetch_ffx.sh`) |
 
 The build scripts that fetch and build these (with checksums) are in this repository: `tools/build_deps_windows.sh`
-and `tools/primegen.spec`. The Windows build takes SDL 3, shaderc, OpenSSL, zstd, libiconv and the compiler runtime
+and `tools/primegen.spec`. The Windows build takes SDL 3, shaderc, OpenSSL, libiconv and the compiler runtime
 from MSYS2's UCRT64 packages (https://packages.msys2.org, which links each package's source).
 
 The Linux AppImage bundles the same components, built from pinned sources (with checksums) in an Ubuntu 22.04
 container by `tools/linux/build_deps.sh` and `tools/linux/gen_helper.sh` - FFmpeg 9.0.2 (the same LGPL configuration),
 SDL 3 3.4.16, shaderc 2026.3, Zig 0.17.0, PyInstaller 6.22.3, CPython 3.12.15, Capstone 5.0.9, Unicorn 2.1.4,
-python-lz4 4.4.5 and the fonts - with OpenSSL and zstd linked in from Ubuntu 22.04's packages. The C / C++ runtime
+python-lz4 4.4.5 and the fonts - with OpenSSL linked in from Ubuntu 22.04's packages. The C / C++ runtime
 (glibc, libstdc++), the Vulkan loader and the GPU drivers are the system's and are not bundled. The macOS app
 bundles SDL 3, FFmpeg, shaderc, the Vulkan loader and MoltenVK (Apache 2.0) built by `tools/build_deps_macos.sh`, with
-OpenSSL and zstd linked in from Homebrew. The Android build bundles SDL 3, FFmpeg and shaderc built by
+OpenSSL linked in from Homebrew. The Android build bundles SDL 3, FFmpeg and shaderc built by
 `tools/android/build_deps.sh`.
