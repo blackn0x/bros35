@@ -77,7 +77,7 @@ others can upvote them (if someone asked already, upvote theirs). The bug report
   - macOS: `~/Library/Application Support/io.github.bros35/logs`
   - Linux and Steam Deck: `~/.local/share/bros35/logs`
   - Android: `Android/data/io.github.bros35/files/logs` on the phone's storage
-- The version (bottom of the start screen, such as `v1.0.3`).
+- The version (bottom of the start screen, such as `v1.0.4`).
 - What happened, and where: a battle (on a server or against bots), Course Practice (which course), a menu.
 - How to make it happen again, if you know.
 - Your setup: the controller (and whether you started bros35 from Steam), the display and its aspect ratio, your CPU
@@ -161,25 +161,27 @@ others can upvote them (if someone asked already, upvote theirs). The bug report
 - **Android (experimental):** a 64-bit ARM phone with Vulkan 1.3 (Android 13 or newer) - see [Android](#android).
 - A CPU with SSE4.2 (AVX2 runs the game code faster) and a GPU with a Vulkan 1.3 driver.
 - About 1 GB of disk space once set up, plus about 2 GB while the setup builds the game code.
-- Your own Super Mario Bros. 35 v1.0.2 game files: the `exefs` and `romfs` folders of the game with its 1.0.2 update,
-  extracted from your own dump with your usual Switch tools, or a `.nup` package of it. bros35 never asks for keys.
+- Your own Super Mario Bros. 35 v1.0.2 game files: the `exefs` and `romfs` folders of the unmodified game with its
+  1.0.2 update, extracted from your own dump with your usual Switch tools, or a `.nup` package of it. bros35 never
+  asks for keys.
 
 ## Getting started
 
 ### Windows
 
-1. Download `bros35-v1.0.3-windows.zip` from [Releases](https://github.com/gminustwo/bros35/releases) and extract it
+1. Download `bros35-v1.0.4-windows.zip` from [Releases](https://github.com/gminustwo/bros35/releases) and extract it
    somewhere you can write to (Documents or a games folder - not Program Files).
 2. Run `bros35.exe`. On the start screen, choose your **game files folder** (the one holding `exefs` and `romfs`) or
-   your **.nup package**, then **Set up**. It copies what it needs and recompiles the game on your PC: once, and it
-   takes a few minutes or less. **Use all processor cores**, above **Set up** (on by default), recompiles on every
-   core of your CPU. If setup fails, or your PC freezes or restarts during it, turn it off: setup then uses half of the
-   cores, which takes longer but is easier on the processor. It's also in Settings > Prelaunch.
+   your **.nup package**, then **Set up**. It checks your game files (if any is damaged, changed or not from version
+   1.0.2, it stops and names it), copies what it needs and recompiles the game on your PC: once, and it takes a few
+   minutes or less. **Use all processor cores**, above **Set up** (on by default), recompiles on every core of your
+   CPU. If setup fails, or your PC freezes or restarts during it, turn it off: setup then uses half of the cores,
+   which takes longer but is easier on the processor. It's also in Settings > Prelaunch.
 3. Press **Play**.
 
 ### macOS (Apple Silicon)
 
-1. Download `bros35-v1.0.3-macOS.dmg` from [Releases](https://github.com/gminustwo/bros35/releases), open it and drag
+1. Download `bros35-v1.0.4-macOS.dmg` from [Releases](https://github.com/gminustwo/bros35/releases), open it and drag
    **bros35** onto **Applications**.
 2. bros35 isn't notarized by Apple, so macOS won't open it as downloaded. Open Terminal once and run:
 
@@ -196,7 +198,7 @@ MoltenVK compiles its shader for Metal, which can show as a brief hitch.
 
 ### Linux
 
-1. Download `bros35-v1.0.3-linux-x86_64.AppImage` from [Releases](https://github.com/gminustwo/bros35/releases) and
+1. Download `bros35-v1.0.4-linux-x86_64.AppImage` from [Releases](https://github.com/gminustwo/bros35/releases) and
    make it executable (`chmod +x`, or in your file manager: Properties -> Permissions -> executable).
 2. Run it, choose your game files and **Set up**, then **Play**.
 

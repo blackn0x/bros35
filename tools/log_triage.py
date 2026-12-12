@@ -70,7 +70,8 @@ NOTABLE = [
     ("slow shader builds (stutter)", re.compile(r"\[shader\] slow build")),
     ("settings file could not be written", re.compile(r"\[settings\] cannot write")),
     ("game files missing from the romfs folder (set them up again)", re.compile(r"\[fs\] romfs: [1-9]\d* of the game's \d+ files missing")),
-    ("game files at another size than v1.0.0's (changed or cut short)", re.compile(r"\[fs\] romfs: \d+ of the game's files at another size")),
+    ("game files that aren't v1.0.2's own (damaged, changed or another version's)", re.compile(r"\[fs\] note: \d+ of the game's files aren't")),
+    ("game files at another size than v1.0.2's (changed or cut short)", re.compile(r"\[fs\] romfs: \d+ of the game's files at another size")),
     ("developer overrides (LARECOMP_*) in use", re.compile(r"\(LARECOMP_[A-Z_]+\)")),
 ]
 
