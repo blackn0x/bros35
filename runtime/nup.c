@@ -16,9 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifdef HAVE_ZSTD  // (Makefile: zstd linked in; without it only unpacked files are read)
-#include <zstd.h>
-#endif
+
+#include "../third_party/zstd/zstd.h"  // (runtime/zstd_unity.c)
 
 #ifdef _WIN32
 #define fseek64 _fseeki64
@@ -291,9 +290,6 @@ static int read_file(NupGame *g, const FileRec *f, Sink sink, void *ctx) {
         }
         return 0;
     }
-#ifndef HAVE_ZSTD
-    return -2;  // (packed: this build can't unpack it)
-#else
     ZSTD_DStream *z = ZSTD_createDStream();
     if (!z) return -1;
     ZSTD_initDStream(z);
@@ -323,7 +319,6 @@ static int read_file(NupGame *g, const FileRec *f, Sink sink, void *ctx) {
     if (rc == 0 && (!finished || made != f->size)) rc = -1;
     ZSTD_freeDStream(z);
     return rc;
-#endif
 }
 
 typedef struct { uint8_t *buf; size_t want, got; } Head;
@@ -395,8 +390,7 @@ bool nup_extract(NupGame *g, const char *exefs_dst, const char *romfs_dst, void 
         uint8_t h[32];
         sha_end(&w.sha, h);
         if (r != 0 || !closed) {
-            snprintf(why, why_size, r == -2 ? "its files are packed with zstd, which this build of bros35 can't unpack" :
-                                    r < 0 ? "%s couldn't be read from the .nup (damaged?)" : "%s couldn't be written (is there room?)",
+            snprintf(why, why_size, r < 0 ? "%s couldn't be read from the .nup (damaged?)" : "%s couldn't be written (is there room?)",
                      e->path);
             goto fail;
         }

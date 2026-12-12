@@ -34,7 +34,7 @@ Only the `save` folder is declared for backups/cloud saves. Game files, caches a
 ## Command line
 
 ```text
-bros35 --prepare --game=<folder>
+bros35 --prepare --game=<folder or .nup>
 bros35 --play
 bros35 --preload-shaders
 ```
@@ -48,7 +48,7 @@ development/test overrides still work when no CLI override is provided.
 `progress <0..1> <message>` lines on stdout and writes detailed English diagnostics to `bros35-setup.log` in the data
 folder. Invalid arguments return 2; setup failures return 1. A closed progress pipe cancels the operation and ends
 compiler subprocesses. No game content or compilation output is downloaded by this command beyond the project's
-existing toolchain. The selected folder's path and file metadata are recorded locally to identify repeat setup.
+existing toolchain. The selected folder's or package's path and file metadata are recorded locally to identify repeat setup.
 
 ## Packaging and validation
 
@@ -66,7 +66,7 @@ synchronization. Those require a user's own game and supported hardware.
 
 ## What the profile gives players
 
-- Easy Setup: pick the extracted game folder, the launcher runs `--prepare` and then Play starts `--play`.
+- Easy Setup: pick the extracted game folder or the `.nup` package, the launcher runs `--prepare` and then Play starts `--play`.
 - Settings on the game's page and in Big Picture, in groups; the Cheats group stays under Show Advanced Options.
 - Save backups and cloud saves for the `save` folder only, on Windows and Linux.
 - The log folder (each start writes a new log there, named by its date and time; the newest 10 are kept), so a crash
