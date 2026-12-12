@@ -110,6 +110,49 @@ static void log_odd_file(void *ctx, const char *path, long long have, unsigned l
     else LOG("[fs] romfs: %s is %lld bytes, the game's is %llu\n", path, have, want);
 }
 
+// What's in the files (romfs_check_contents): checked once, in the background as the game starts, and kept; a crash
+// report names the ones that aren't the game's own (rt_fatal_trace -> fs_crash_note).
+static _Atomic int g_changed;  // how many; set once g_changed_names is
+static char g_changed_names[600];
+static void contents_found(int bad, const char *names) {
+    if (!bad) return;
+    snprintf(g_changed_names, sizeof g_changed_names, "%s", names);
+    g_changed = bad;
+}
+void fs_crash_note(void) {
+    if (g_changed) fprintf(stderr, "[fs] note: %d of the game's files aren't v1.0.2's own (damaged, changed or another "
+                                   "version's), which can crash the game: %s\n", (int)g_changed, g_changed_names);
+}
+static void *contents_thread(void *arg) {
+    char *dir = arg, names[600];
+    plat_thread_background();
+    uint64_t t0 = plat_now_ns();
+    int bad = romfs_check_contents(dir, names, sizeof names, true);
+    contents_found(bad, names);
+    LOG("[fs] romfs: contents checked in %.1f s: %s\n", (double)(plat_now_ns() - t0) / 1e9,
+        bad ? "not all v1.0.2's own" : "all v1.0.2's own");
+    fs_crash_note();
+    free(dir);
+    return NULL;
+}
+static void check_contents(void) {
+    static bool done;  // (once a session: a reboot opens the RomFS again)
+    if (done) return;
+    done = true;
+    char names[600];
+    int bad = romfs_contents_known(g_romfs_dir, names, sizeof names);
+    if (bad >= 0) {
+        contents_found(bad, names);
+        LOG("[fs] romfs: contents as checked before: %s\n", bad ? "not all v1.0.2's own" : "all v1.0.2's own");
+        fs_crash_note();
+        return;
+    }
+    char *dir = strdup(g_romfs_dir);
+    pthread_t t;
+    if (pthread_create(&t, NULL, contents_thread, dir) == 0) pthread_detach(t);
+    else free(dir);
+}
+
 static void base_open(void) {
     if (g_base_open) return;
     char path[1100], why[256] = "";
@@ -123,6 +166,7 @@ static void base_open(void) {
                 "files up again on the start screen (from a new extract of the game's romfs)\n",
                 missing, romfs_game_file_count());
         if (wrong) LOG("[fs] romfs: %d of the game's files at another size than v1.0.2's (changed, or cut short)\n", wrong);
+        check_contents();
         if (getenv("LARECOMP_ROMFS_VERIFY")) {  // (debug) the served image against a romfs.bin built before, byte for byte
             snprintf(path, sizeof path, "%s.bin", g_romfs_dir);
             int fd = open(path, O_RDONLY);

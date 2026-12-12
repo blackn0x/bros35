@@ -266,6 +266,8 @@ void rt_fatal_trace(void) {
     }
     extern void playlog_crash_note(void);  // (runtime/hle/playlog.c: where Samus was)
     playlog_crash_note();
+    extern void fs_crash_note(void);  // (runtime/services/fs.c: game files that aren't the game's own)
+    fs_crash_note();
     plat_fatal_notice();
     // our crash handler also catches SIGABRT: without this abort() re-entered it forever (a 5 GB log)
     signal(SIGABRT, SIG_DFL);

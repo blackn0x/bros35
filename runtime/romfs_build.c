@@ -5,6 +5,7 @@
 #include "romfs_build.h"
 
 #include "platform.h"  // (Windows: POSIX mkdir)
+#include "sha256.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -303,6 +304,89 @@ int romfs_check_files(const char *dir, int *wrong_size, RomfsCheckFn each, void 
     }
     if (wrong_size) *wrong_size = wrong;
     return missing;
+}
+
+// ---- what's in them
+static bool same_contents(const char *path, unsigned long long sha) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    Sha256 s;
+    sha_init(&s);
+    size_t cap = 1 << 20, n;
+    uint8_t *buf = malloc(cap), h[32];
+    while ((n = fread(buf, 1, cap, f)) > 0) sha_add(&s, buf, n);
+    bool ok = !ferror(f);
+    fclose(f), free(buf);
+    sha_end(&s, h);
+    unsigned long long got = 0;
+    for (int i = 0; i < 8; i++) got = got << 8 | h[i];
+    return ok && got == sha;
+}
+
+// The files as they are now (and the list they're checked against): a kept result counts only while this is the same
+static uint64_t contents_mark(const char *dir) {
+    uint64_t h = 0xcbf29ce484222325ull;  // (FNV-1a)
+    for (int i = 0; i < romfs_game_file_count(); i++) {
+        char p[2048];
+        snprintf(p, sizeof p, "%s/%s", dir, k_romfs_files[i].path);
+        struct stat st;
+        bool there = stat(p, &st) == 0;
+        uint64_t v[3] = {k_romfs_files[i].sha, there ? (uint64_t)st.st_size : ~0ull, there ? (uint64_t)st.st_mtime : 0};
+        for (size_t k = 0; k < sizeof v; k++) h = (h ^ ((const uint8_t *)v)[k]) * 0x100000001b3ull;
+    }
+    return h;
+}
+
+#define NAMES_SHOWN 3
+static void add_name(char *names, size_t size, int n, const char *path) {  // the n-th (from 1) of them
+    size_t at = strlen(names);
+    if (n <= NAMES_SHOWN) snprintf(names + at, size - at, "%s%s", n > 1 ? ", " : "", path);
+    else if (n == NAMES_SHOWN + 1) snprintf(names + at, size - at, "...");
+}
+
+int romfs_check_contents(const char *dir, char *names, size_t names_size, bool keep) {
+    char p[2048];
+    uint64_t mark = contents_mark(dir);
+    FILE *out = NULL;
+    if (keep) {
+        snprintf(p, sizeof p, "%s.checked.tmp", dir);
+        out = fopen(p, "wb");
+        if (out) fprintf(out, "%016llx\n", (unsigned long long)mark);
+    }
+    int bad = 0;
+    names[0] = 0;
+    for (int i = 0; i < romfs_game_file_count(); i++) {
+        snprintf(p, sizeof p, "%s/%s", dir, k_romfs_files[i].path);
+        struct stat st;
+        if (stat(p, &st) != 0) continue;  // (missing: romfs_check_files says so)
+        if ((uint64_t)st.st_size == k_romfs_files[i].size && same_contents(p, k_romfs_files[i].sha)) continue;
+        add_name(names, names_size, ++bad, k_romfs_files[i].path);
+        if (out) fprintf(out, "%s\n", k_romfs_files[i].path);
+    }
+    if (out) {
+        char to[2048];
+        snprintf(p, sizeof p, "%s.checked.tmp", dir);
+        snprintf(to, sizeof to, "%s.checked", dir);
+        bool ok = !ferror(out);
+        if (fclose(out) != 0 || !ok || !plat_replace_file(p, to)) remove(p);  // (then it's checked again next time)
+    }
+    return bad;
+}
+
+int romfs_contents_known(const char *dir, char *names, size_t names_size) {
+    char line[2048];
+    snprintf(line, sizeof line, "%s.checked", dir);
+    names[0] = 0;
+    FILE *f = fopen(line, "rb");
+    if (!f) return -1;
+    int bad = -1;
+    if (fgets(line, sizeof line, f) && strtoull(line, NULL, 16) == contents_mark(dir))
+        for (bad = 0; fgets(line, sizeof line, f);) {
+            line[strcspn(line, "\r\n")] = 0;
+            if (line[0]) add_name(names, names_size, ++bad, line);
+        }
+    fclose(f);
+    return bad;
 }
 
 bool romfs_copy_tree(const char *src, const char *dst, void (*progress)(uint64_t, uint64_t)) {

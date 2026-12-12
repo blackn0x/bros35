@@ -95,7 +95,7 @@ static std::string check_copied_files(const std::string &root) {
     return "";
 }
 
-// The game's own data files all in a romfs folder (runtime/romfs_files.h; 341 stat calls, so not every frame): "" =
+// The game's own data files all in a romfs folder (runtime/romfs_files.h; 172 stat calls, so not every frame): "" =
 // yes, else how many are missing, with the first few (issue #34: a romfs 20 files short crashed as the game started)
 static std::string missing_game_data(const std::string &romfs) {
     struct Ctx { std::string names; int n; } c = {"", 0};
@@ -111,6 +111,13 @@ static std::string missing_game_data(const std::string &romfs) {
 
 static const char *const FILES_INCOMPLETE = "Game files incomplete";  // (check_game_files)
 
+// Files there but not v1.0.2's own (damaged, changed, or of the game without its update; romfs_check_contents): a setup
+// stops on them; in a copy set up before bros35 checked this, the start screen says so and the game can still be played.
+static std::string changed_words(int n, const char *names) {
+    return std::to_string(n) + " of " + std::to_string(romfs_game_file_count()) + " files: " + names;
+}
+static std::string g_changed_files;  // the copy's, as last checked ("" = none, or not checked yet)
+
 // "" = ready to play, else what is wrong (detail: for FILES_INCOMPLETE, which files)
 static std::string check_game_files(const std::string &root, std::string *detail = NULL) {
     std::string why = check_copied_files(root);
@@ -122,6 +129,9 @@ static std::string check_game_files(const std::string &root, std::string *detail
         }
     }
     if (why.empty() && !gamelib_present(root.c_str())) return "Game code not built yet";
+    char names[600];
+    int changed = why.empty() ? romfs_contents_known((root + "/romfs").c_str(), names, sizeof names) : 0;
+    g_changed_files = changed > 0 ? changed_words(changed, names) : "";
     return why;
 }
 
@@ -175,16 +185,17 @@ static void set_job(const std::string &s, bool failed = false, const std::string
     pthread_mutex_unlock(&g_lock);
 }
 
-// Setup failures: a short headline and what to do next (also LARECOMP_LAUNCHER_SHOT=<f>:fail<1-8>, screenshots);
+// Setup failures: a short headline and what to do next (also LARECOMP_LAUNCHER_SHOT=<f>:fail<1-12>, screenshots);
 // detail: which files, after the hint
 enum { FAIL_NOT_FOUND = 1, FAIL_UNUSABLE, FAIL_COPY, FAIL_VERSION, FAIL_MISSING, FAIL_BUILD, FAIL_NO_EXEFS, FAIL_NO_ROMFS,
-       FAIL_NUP, FAIL_BUILD_ALL_CORES, FAIL_CUT_SHORT, FAIL_COUNT };
+       FAIL_NUP, FAIL_BUILD_ALL_CORES, FAIL_CUT_SHORT, FAIL_CHANGED, FAIL_COUNT };
 static void set_failure(int k, const std::string &detail = "") {
     static const char *const head[] = {"", "No game files found in that folder", "Those files can't be used",
                                        "Setup didn't finish", "Wrong version of the game", "Game files incomplete",
                                        "The game code didn't build", "Found the romfs, but no exefs",
                                        "Found the exefs, but no romfs", "That .nup can't be used",
-                                       "The game code didn't build", "Setup didn't finish last time"};
+                                       "The game code didn't build", "Setup didn't finish last time",
+                                       "Game files damaged or changed"};
     static const char *const hint[] = {
         "",
         "Choose the folder that holds the game's extracted exefs and romfs folders, or a .nup package of the game.",
@@ -209,7 +220,10 @@ static void set_failure(int k, const std::string &detail = "") {
         "and set up again: it takes longer but is easier on the processor. If it still fails, make sure there's about "
         "2 GB free, and report it on GitHub.",
         "Setup was cut short while it was using all of your processor's cores. If your PC froze, restarted or shut "
-        "down, turn off \"Use all processor cores\" and set up again: it takes longer but is easier on the processor."};
+        "down, turn off \"Use all processor cores\" and set up again: it takes longer but is easier on the processor.",
+        // (issue #5: every course crashed as it started)
+        "Some of the game's files aren't those of version 1.0.2, and the game can crash on them. Extract the exefs and "
+        "romfs again from your unmodified game with its 1.0.2 update applied, and choose that folder."};
     static_assert(sizeof head / sizeof *head == FAIL_COUNT && sizeof hint / sizeof *hint == FAIL_COUNT, "a line each");
     if (k >= 1 && k < FAIL_COUNT) set_job(head[k], true, detail.empty() ? hint[k] : std::string(hint[k]) + " (" + detail + ")");
 }
@@ -411,6 +425,18 @@ static bool is_nup_file(const std::string &p) {
     struct stat st;
     return ext == ".nup" && stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
+// Setup: whether the files in this romfs folder are all v1.0.2's own (else the job line says which aren't)
+static bool contents_ok(const std::string &romfs, bool ours) {
+    char names[600];
+    set_job("Checking the game files...");
+    uint64_t t0 = plat_now_ns();
+    int bad = romfs_check_contents(romfs.c_str(), names, sizeof names, ours);
+    fprintf(stderr, "[launcher] game files checked in %.1f s: %s\n", (double)(plat_now_ns() - t0) / 1e9,
+            bad ? changed_words(bad, names).c_str() : "all v1.0.2's own");
+    if (bad) set_failure(FAIL_CHANGED, changed_words(bad, names));
+    return !bad;
+}
+
 static bool setup_from_nup(const std::string &path) {
     char why[400] = "";
     set_job("Reading the .nup...");
@@ -446,6 +472,7 @@ static bool setup_from_nup(const std::string &path) {
     }
     std::string m = missing_game_data(g_root + "/romfs");
     if (!m.empty()) { set_failure(FAIL_MISSING, m); return false; }
+    if (!contents_ok(g_root + "/romfs", true)) return false;
     g_phase_base = (unsigned long long)g_total, g_done = (unsigned long long)g_total;
     return build_game_code();
 }
@@ -465,7 +492,8 @@ static void prepare_game(void) {
             if (check_game_files(g_root, &detail) == FILES_INCOMPLETE) { set_failure(FAIL_MISSING, detail); goto done; }
         }
         g_copy_skipped = true;
-        if (file_exists(g_root + "/" GAMELIB_NAME ".id")) g_setup_kind = SETUP_UPDATE;  // (else a first setup cut short)
+        if (file_exists(g_root + "/" GAMELIB_NAME ".id")) g_setup_kind = SETUP_UPDATE;  // (played already: not stopped now)
+        else if (!contents_ok(g_root + "/romfs", true)) goto done;                      // (a first setup cut short)
         if (!build_game_code()) goto done;
         goto check;
     }
@@ -513,6 +541,7 @@ static void prepare_game(void) {
             set_failure(FAIL_NOT_FOUND);
             goto done;
         }
+        if (!contents_ok(romfs, false)) goto done;  // (before what's set up here is deleted for it)
         // another bros35's folder picked (an earlier version unpacked elsewhere): its files as set up there, and its
         // saves where this copy has none (its settings were read already: the window's)
         std::string dir = parent_dir(exefs);
@@ -1328,6 +1357,14 @@ static void prelaunch_tab(float sc) {
         ImGui::Spacing();
     };
     heading("Game files");
+    if (!g_changed_files.empty()) {  // (set up before bros35 checked them: romfs_check_contents)
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextColored(theme::warn, "Some of the game's files aren't those of version 1.0.2, and the game can crash on "
+                           "them (%s). Extract the exefs and romfs again from your unmodified game with its 1.0.2 update "
+                           "applied, delete these, then set up again.", g_changed_files.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+    }
     static double gb = -1;
     if (gb < 0) gb = rt_game_files_size(g_root.c_str()) / 1e9;
 #ifdef _WIN32
@@ -2058,7 +2095,11 @@ extern "C" void launcher_run(const char *root) {
                     outlined_text(dl, font, fs, ImVec2(x, y + 2 * lh), trouble ? theme::u32(theme::warn) : IM_COL32(255, 236, 200, 255),
                                   l.c_str(), o, o);
                 }
-                if (status.empty()) {
+                if (status.empty() && !g_changed_files.empty()) {
+                    outlined_text(dl, font, fs, ImVec2(x, y), theme::u32(theme::warn), "!  Game files damaged or changed", o, o);
+                    outlined_text(dl, font, fs, ImVec2(x, y + lh), IM_COL32(255, 236, 200, 255),
+                                  "The game can crash: see Settings > Prelaunch.", o, o);
+                } else if (status.empty()) {
                     // a drawn check mark (the fonts have no ✓), outlined like the text
                     float u = fs, cx = x + u * 0.1f;
                     ImVec2 c0(cx, y + u * 0.55f), c1(cx + u * 0.3f, y + u * 0.82f), c2(cx + u * 0.8f, y + u * 0.18f);
